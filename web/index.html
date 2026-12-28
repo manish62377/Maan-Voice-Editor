@@ -1,1 +1,342 @@
+<!DOCTYPE html>
+<html lang="hi" data-theme="amoled">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#000000" id="metaThemeColor" />
+  <title>Multi-Voice Studio — KineMaster-Style AI Audio/Video Editor</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <!-- Smooth Animated Splash Opening -->
+  <div id="splashScreen" class="splash">
+    <div class="splash-inner">
+      <img src="logo.svg" alt="Multi-Voice Studio Logo" class="splash-logo" />
+      <h1 class="splash-title">Multi-Voice Studio</h1>
+      <p class="splash-sub">KineMaster-स्टाइल AI वॉयस • Micro-SFX • टाइमलाइन</p>
+      <div class="splash-bar"><span></span></div>
+    </div>
+  </div>
 
+  <!-- Top Header -->
+  <header class="topbar">
+    <div class="brand">
+      <img src="logo.svg" alt="Logo" class="brand-logo" />
+      <div>
+        <h1>Multi-Voice Studio</h1>
+        <p id="connStatus" class="status-pill offline">ऑफ़लाइन स्टूडियो रेडी</p>
+      </div>
+    </div>
+    <div class="row-gap">
+      <button id="btnThemeToggle" class="btn-chip" title="थीम बदलें">🌗 AMOLED</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- TAB 1: KINEMASTER-STYLE MULTI-TRACK TIMELINE EDITOR -->
+    <section id="tab-studio" class="tab-panel active">
+      <!-- Video Preview Monitor -->
+      <div class="card monitor-card">
+        <div class="monitor-wrap">
+          <video id="videoPreview" playsinline class="video-monitor hidden"></video>
+          <div id="monitorEmpty" class="monitor-empty">
+            <img src="logo.svg" alt="" class="monitor-ghost" />
+            <p>वीडियो जोड़ें या बिना वीडियो के सीधे टाइमलाइन में वॉइस + Micro-SFX बनाएं</p>
+            <label class="btn primary small-btn upload-lbl">
+              🎬 वीडियो इम्पोर्ट करें
+              <input id="videoFileInput" type="file" accept="video/*" hidden />
+            </label>
+          </div>
+          <div id="playheadHud" class="time-hud">00:00.000</div>
+        </div>
+
+        <!-- Transport Bar -->
+        <div class="transport-bar">
+          <button id="btnJumpStart" class="t-btn" title="शुरू">⏮</button>
+          <button id="btnPlayPause" class="t-btn play-main" title="प्ले / पॉज़">▶</button>
+          <button id="btnStop" class="t-btn" title="रोकें">⏹</button>
+          <div class="time-readout"><span id="lblCurTime">00:00.000</span> / <span id="lblTotTime">00:10.000</span></div>
+          <button id="btnZoomOut" class="t-btn">－</button>
+          <button id="btnZoomIn" class="t-btn">＋</button>
+          <label class="t-btn" title="दूसरा वीडियो बदलें">🎬<input id="videoFileInput2" type="file" accept="video/*" hidden /></label>
+        </div>
+
+        <!-- Real Multi-Track Timeline -->
+        <div class="tl-scroll" id="tlScroll">
+          <div class="tl-inner" id="tlInner">
+            <div class="tl-ruler" id="tlRuler"></div>
+            <div class="tl-track" data-track="video">
+              <div class="tl-track-lbl">🎬 वीडियो</div>
+              <div class="tl-lane" id="laneVideo"></div>
+            </div>
+            <div class="tl-track" data-track="voice">
+              <div class="tl-track-lbl">🎙️ TTS वॉइस</div>
+              <div class="tl-lane" id="laneVoice"></div>
+            </div>
+            <div class="tl-track" data-track="sfx">
+              <div class="tl-track-lbl">🔊 SFX</div>
+              <div class="tl-lane" id="laneSfx"></div>
+            </div>
+            <div class="tl-track" data-track="bgm">
+              <div class="tl-track-lbl">🎵 BGM</div>
+              <div class="tl-lane" id="laneBgm"></div>
+            </div>
+            <div class="tl-playhead" id="tlPlayhead"></div>
+          </div>
+        </div>
+
+        <!-- Quick Action Dock (KineMaster-style) -->
+        <div class="dock-row">
+          <button id="btnQuickAddTts" class="dock-btn voice">＋ TTS वॉइस</button>
+          <button id="btnQuickAddSfx" class="dock-btn sfx">＋ Micro-SFX</button>
+          <button id="btnOpenAiDir" class="dock-btn ai">🤖 AI ऑटो</button>
+          <button id="btnExportMix" class="dock-btn exp">⬇ एक्सपोर्ट</button>
+        </div>
+      </div>
+
+      <!-- Selected Clip Inspector (exact ms nudge!) -->
+      <div id="clipInspector" class="card hidden">
+        <div class="card-head">
+          <h3 id="inspTitle">चयनित क्लिप</h3>
+          <div class="row-gap">
+            <button id="btnInspTest" class="btn-mini">▶ सुनें</button>
+            <button id="btnInspDup" class="btn-mini">⧉ कॉपी</button>
+            <button id="btnInspDel" class="btn-mini danger">🗑</button>
+          </div>
+        </div>
+        <div id="inspBody"></div>
+        <div class="nudge-row">
+          <button class="nudge-btn" data-nudge="-250">−250ms</button>
+          <button class="nudge-btn" data-nudge="-50">−50ms</button>
+          <button class="nudge-btn" data-nudge="-10">−10ms</button>
+          <button class="nudge-btn" data-nudge="10">+10ms</button>
+          <button class="nudge-btn" data-nudge="50">+50ms</button>
+          <button class="nudge-btn" data-nudge="250">+250ms</button>
+        </div>
+      </div>
+
+      <!-- Export Output Card -->
+      <div id="exportCard" class="card hidden accent-border">
+        <div class="card-head">
+          <h3>🎧 तैयार आउटपुट</h3>
+          <span id="loudnessBadge" class="badge green"></span>
+        </div>
+        <audio id="finalAudio" controls class="audio-player hidden"></audio>
+        <video id="finalVideo" controls class="video-monitor hidden"></video>
+        <div class="action-grid" id="exportBtns"></div>
+      </div>
+    </section>
+
+    <!-- TAB 2: TEXT-TO-SPEECH & CHARACTER BUILDER -->
+    <section id="tab-tts" class="tab-panel">
+      <div class="card">
+        <div class="card-head">
+          <h2>🎙️ टेक्स्ट टू स्पीच (प्लेहेड पर जोड़ें)</h2>
+          <span id="ttsTimeBadge" class="badge">00:00.000</span>
+        </div>
+        <label class="field-lbl">1. पहले कैरेक्टर चुनें
+          <select id="ttsCharSelect" class="select"></select>
+        </label>
+        <label class="field-lbl">2. इमोशन / एक्सेंट चुनें
+          <select id="ttsEmoSelect" class="select"></select>
+        </label>
+        <label class="field-lbl">3. क्या बुलवाना है? (हिंदी / Hinglish / English)
+          <textarea id="ttsTextInput" class="script-box" rows="4" placeholder="जैसे: तुमने यह क्या किया? सच बताओ!"></textarea>
+        </label>
+        <div class="two-col">
+          <label class="field-lbl">पिच (Hz)
+            <input id="ttsPitch" class="input" type="number" value="0" min="-45" max="55" />
+          </label>
+          <label class="field-lbl">स्पीड (%)
+            <input id="ttsRate" class="input" type="number" value="4" min="-40" max="45" />
+          </label>
+        </div>
+        <div class="action-grid">
+          <button id="btnTtsPreview" class="btn secondary">▶ पहले सुनें</button>
+          <button id="btnTtsAddTimeline" class="btn primary">＋ टाइमलाइन पर जोड़ें</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <h3>🎭 सभी कैरेक्टर वॉयसेस (12+)</h3>
+          <button id="btnOpenAddChar" class="btn-mini primary-mini">＋ नया कैरेक्टर</button>
+        </div>
+        <div id="characterList" class="voice-grid"></div>
+      </div>
+
+      <div id="addCharCard" class="card hidden">
+        <div class="card-head">
+          <h3>➕ नया कैरेक्टर / वॉयस क्लोन</h3>
+          <button id="btnCloseCharForm" class="btn-mini">✕</button>
+        </div>
+        <input id="chName" class="input" placeholder="नाम (जैसे: मिस्ट्री नैरेटर)" />
+        <input id="chRole" class="input" placeholder="स्टाइल / रोल" />
+        <div class="two-col">
+          <select id="chLang" class="select">
+            <option value="hi">हिंदी (HI)</option>
+            <option value="en">English (IN)</option>
+          </select>
+          <select id="chEdgeVoice" class="select">
+            <option value="hi-IN-MadhurNeural">Madhur (Male HI)</option>
+            <option value="hi-IN-SwaraNeural">Swara (Female HI)</option>
+            <option value="en-IN-PrabhatNeural">Prabhat (Male EN-IN)</option>
+            <option value="en-IN-NeerjaExpressiveNeural">Neerja Expressive</option>
+          </select>
+        </div>
+        <div class="two-col">
+          <input id="chPitch" class="input" type="number" value="0" placeholder="Pitch Hz" />
+          <input id="chRate" class="input" type="number" value="4" placeholder="Rate %" />
+        </div>
+        <input id="chRefText" class="input" placeholder="वॉयस क्लोन ट्रांसक्रिप्ट (वैकल्पिक — Colab IndicF5 के लिए)" />
+        <label class="btn secondary full upload-lbl" style="margin-bottom:8px;">
+          📁 अपनी साफ रिकॉर्डिंग चुनें (.wav/.mp3)
+          <input id="chRefFile" type="file" accept="audio/*" hidden />
+        </label>
+        <label class="checkbox-row">
+          <input id="chPermCheck" type="checkbox" />
+          <span>मैं कन्फर्म करता हूँ कि यह मेरी आवाज़ है या अनुमति प्राप्त है।</span>
+        </label>
+        <button id="btnSaveChar" class="btn primary full" style="margin-top:8px;">💾 कैरेक्टर सेव करें</button>
+      </div>
+    </section>
+
+    <!-- TAB 3: MICRO-SFX & BGM SECTION -->
+    <section id="tab-sfx" class="tab-panel">
+      <div class="card">
+        <div class="card-head">
+          <h2>🔊 Micro-SFX सेक्शन (25 बिल्ट-इन ऑफ़लाइन)</h2>
+          <label class="btn-mini primary-mini upload-lbl">
+            ＋ अपलोड
+            <input id="sfxFileInput" type="file" accept="audio/*" hidden />
+          </label>
+        </div>
+        <p class="hint">किसी भी SFX पर <strong>＋ टाइमलाइन</strong> दबाते ही वह सीधे लाल प्लेहेड (सटीक सेकंड/मिलीसेकंड) पर जुड़ जाएगा!</p>
+        <div class="row-gap free-links">
+          <a href="https://freesound.org" target="_blank" rel="noopener" class="link-chip">Freesound ↗</a>
+          <a href="https://pixabay.com/sound-effects/" target="_blank" rel="noopener" class="link-chip">Pixabay SFX ↗</a>
+          <a href="https://mixkit.co/free-sound-effects/" target="_blank" rel="noopener" class="link-chip">Mixkit SFX ↗</a>
+        </div>
+        <input id="sfxSearch" class="input" placeholder="खोजें: थप्पड़, दरवाज़ा, कुर्सी, ब्रेक, boom..." />
+        <div id="sfxList" class="sfx-grid"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <h3>🎵 BGM (बैकग्राउंड म्यूज़िक)</h3>
+          <label class="btn-mini upload-lbl">＋ BGM जोड़ें<input id="bgmFileInput" type="file" accept="audio/*" hidden /></label>
+        </div>
+        <select id="bgmSelect" class="select"><option value="">बिना BGM के</option></select>
+        <div class="slider-row">
+          <label>BGM वॉल्यूम <span id="lblBgmVol">-20 dB</span></label>
+          <input id="rngBgmVol" type="range" min="-36" max="-6" value="-20" />
+        </div>
+        <div class="slider-row">
+          <label>SFX मास्टर वॉल्यूम <span id="lblSfxVol">90%</span></label>
+          <input id="rngSfxVol" type="range" min="15" max="150" value="90" />
+        </div>
+        <div class="slider-row">
+          <label>मूल वीडियो की आवाज़ <span id="lblOrigVol">0% (म्यूट)</span></label>
+          <input id="rngOrigVol" type="range" min="0" max="100" value="0" />
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: BUILT-IN FREE AI DIRECTOR & ANTIGEM AGENT LINK -->
+    <section id="tab-ai" class="tab-panel">
+      <div class="card accent-border">
+        <div class="card-head">
+          <h2>🤖 फ्री बिल्ट-इन AI डायरेक्टर (बिना सर्वर!)</h2>
+          <span class="badge green">₹0 ऑफ़लाइन</span>
+        </div>
+        <p class="hint">कहानी या स्क्रिप्ट पेस्ट करें — यह खुद हिंदी/इंग्लिश एक्शन शब्द पहचानकर <strong>कैरेक्टर, इमोशन, और सटीक Micro-SFX मिलीसेकंड टाइमिंग</strong> के साथ टाइमलाइन पर सजा देता है!</p>
+        <textarea id="aiScriptInput" class="script-box" rows="6" placeholder="उदाहरण:
+[कैरेक्टर 1 - गुस्से में]: तुमने मेरा दरवाज़ा क्यों बंद किया? मैंने तुम्हें एक थप्पड़ मारा!
+[कैरेक्टर 2 - रोते हुए, धीमे]: मेरी गलती नहीं थी, कुर्सी गिर गई और काँच टूट गया!"></textarea>
+        <div class="row-gap" style="margin-bottom:8px;">
+          <button id="btnAiDemoDrama" class="btn-mini">ड्रामा डेमो</button>
+          <button id="btnAiDemoFact" class="btn-mini">Professor How स्टाइल</button>
+        </div>
+        <button id="btnAiAutoBuild" class="btn primary full">✨ ऑटो कैरेक्टर + Micro-SFX टाइमलाइन बनाएं</button>
+      </div>
+
+      <div class="card">
+        <h2>🔗 AntiGem AI एजेंट से लिंक करें (2 फ्री तरीके)</h2>
+        <p class="hint">1️⃣ <strong>फ़ाइल लिंक (हमेशा फ्री):</strong> नीचे से प्रोजेक्ट JSON एक्सपोर्ट करके चैट में मुझे भेजें → मैं सटीक ms टाइमिंग/डायलॉग/SFX सुधारकर वापस दूँगा → उसे इम्पोर्ट कर लें।</p>
+        <div class="action-grid">
+          <button id="btnExportProjJson" class="btn secondary">📤 प्रोजेक्ट JSON एक्सपोर्ट</button>
+          <label class="btn secondary upload-lbl">
+            📥 JSON इम्पोर्ट करें
+            <input id="importProjInput" type="file" accept=".json,application/json,text/plain" hidden />
+          </label>
+        </div>
+        <p class="hint" style="margin-top:10px;">2️⃣ <strong>लाइव ब्रिज (Termux/Colab):</strong> जब <code>server.py</code> चालू हो, एक टैप में एजेंट इनबॉक्स सिंक करें।</p>
+        <div class="action-grid">
+          <button id="btnSyncToAgent" class="btn secondary">⬆ एजेंट को भेजें</button>
+          <button id="btnSyncFromAgent" class="btn primary">⬇ एजेंट से लाएं</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 5: SETTINGS & THEMES -->
+    <section id="tab-settings" class="tab-panel">
+      <div class="card">
+        <h2>🎨 थीम चुनें (Premium Display)</h2>
+        <div class="theme-grid">
+          <button class="theme-card active" data-set-theme="amoled">
+            <span class="swatch amoled"></span>
+            <strong>Pure Black AMOLED</strong>
+            <small>#000000 असली काला</small>
+          </button>
+          <button class="theme-card" data-set-theme="teal">
+            <span class="swatch teal"></span>
+            <strong>Cyber Teal Dark</strong>
+            <small>ग्रीनिश स्काई-ब्लू डार्क</small>
+          </button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>⚙️ सर्वर / फ्री Colab कनेक्शन</h2>
+        <p class="hint">ऑफ़लाइन मोड में एडिटिंग, Android TTS प्रीव्यू और 25 SFX चलते हैं। असली MP3/WAV/MP4 एक्सपोर्ट के लिए Termux (`http://127.0.0.1:8765`) या फ्री Colab URL डालें।</p>
+        <input id="setServerUrl" class="input" placeholder="http://127.0.0.1:8765 या https://xxx.trycloudflare.com" />
+        <input id="setColabUrl" class="input" placeholder="वैकल्पिक: अलग IndicF5 क्लोनिंग URL" />
+        <div class="two-col">
+          <select id="setEngine" class="select">
+            <option value="edge">Edge-TTS (तेज़/फ्री)</option>
+            <option value="indicf5">IndicF5 (हिंदी क्लोनिंग)</option>
+            <option value="xtts">XTTS-v2</option>
+          </select>
+          <input id="setLufs" class="input" type="number" step="0.5" value="-14" placeholder="LUFS" />
+        </div>
+        <div class="action-grid">
+          <button id="btnTestServer" class="btn secondary">🔌 टेस्ट करें</button>
+          <button id="btnSaveSettings" class="btn primary">💾 सेव करें</button>
+        </div>
+        <div id="testResultBox" class="hint" style="margin-top:8px;"></div>
+      </div>
+
+      <div class="card">
+        <h2>📦 APK बिल्ड & सिग्नेचर गाइड</h2>
+        <p class="hint">पूरा GitHub-रेडी प्रोजेक्ट और ZIP आपके फोन के <code>Download/MultiVoiceStudio/</code> फोल्डर में सेव है। GitHub Actions इसे ऑटो-साइन Debug APK में बनाता है और <code>KEYSTORE_BASE64</code> सीक्रेट जोड़ते ही Signed Release APK तैयार हो जाता है।</p>
+      </div>
+    </section>
+  </main>
+
+  <div id="toast" class="toast hidden"></div>
+  <div id="loader" class="loader hidden">
+    <div class="spinner"></div>
+    <p id="loaderText">प्रोसेसिंग चल रही है...</p>
+  </div>
+
+  <nav class="bottom-nav">
+    <button class="nav-btn active" data-tab="studio"><span>🎬</span><small>टाइमलाइन</small></button>
+    <button class="nav-btn" data-tab="tts"><span>🎙️</span><small>TTS</small></button>
+    <button class="nav-btn" data-tab="sfx"><span>🔊</span><small>SFX/BGM</small></button>
+    <button class="nav-btn" data-tab="ai"><span>🤖</span><small>AI एजेंट</small></button>
+    <button class="nav-btn" data-tab="settings"><span>⚙️</span><small>सेटिंग्स</small></button>
+  </nav>
+
+  <script src="app.js"></script>
+</body>
+</html>

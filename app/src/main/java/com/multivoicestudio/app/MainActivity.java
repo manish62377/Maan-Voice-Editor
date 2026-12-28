@@ -1,8 +1,10 @@
 package com.multivoicestudio.app;
 
 import android.app.Activity;
+import android.app.DownloadManager;
 import android.content.ContentResolver;
 import android.content.ContentValues;
+import android.content.Context;
 import android.content.Intent;
 import android.graphics.Color;
 import android.net.Uri;
@@ -12,16 +14,21 @@ import android.os.Environment;
 import android.provider.MediaStore;
 import android.speech.tts.TextToSpeech;
 import android.util.Base64;
+import android.view.Gravity;
 import android.view.View;
 import android.view.WindowInsets;
 import android.webkit.DownloadListener;
 import android.webkit.JavascriptInterface;
+import android.webkit.URLUtil;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.widget.Button;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
 import android.widget.Toast;
 
 import java.io.File;
@@ -33,9 +40,48 @@ public class MainActivity extends Activity {
 
     private static final int FILE_CHOOSER_REQ = 1001;
     private WebView webView;
+    private WebView browserWebView;
+    private LinearLayout browserContainer;
     private TextToSpeech tts;
     private boolean ttsReady = false;
     private ValueCallback<Uri[]> filePathCallback;
+
+    private void openInAppBrowser(String url) {
+        runOnUiThread(() -> {
+            if (browserContainer != null && browserWebView != null) {
+                browserWebView.loadUrl(url);
+                browserContainer.setVisibility(View.VISIBLE);
+            }
+        });
+    }
+
+    private void closeInAppBrowser() {
+        runOnUiThread(() -> {
+            if (browserContainer != null) {
+                browserContainer.setVisibility(View.GONE);
+            }
+        });
+    }
+
+    private void enqueueDownload(String url, String contentDisposition, String mimetype) {
+        try {
+            DownloadManager.Request req = new DownloadManager.Request(Uri.parse(url));
+            String fname = URLUtil.guessFileName(url, contentDisposition, mimetype);
+            req.setTitle(fname);
+            req.setDescription("Saving to Downloads/MultiVoiceStudio");
+            req.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
+            req.setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, "MultiVoiceStudio/" + fname);
+            DownloadManager dm = (DownloadManager) getSystemService(Context.DOWNLOAD_SERVICE);
+            if (dm != null) dm.enqueue(req);
+            runOnUiThread(() -> Toast.makeText(this, "Downloading: " + fname, Toast.LENGTH_SHORT).show());
+        } catch (Exception e) {
+            try {
+                startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
+            } catch (Exception ex) {
+                runOnUiThread(() -> Toast.makeText(this, "Cannot open download link: " + ex.getMessage(), Toast.LENGTH_SHORT).show());
+            }
+        }
+    }
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -53,7 +99,8 @@ public class MainActivity extends Activity {
         });
 
         webView = new WebView(this);
-        webView.setBackgroundColor(Color.parseColor("#080c16"));
+        webView.setLayerType(View.LAYER_TYPE_HARDWARE, null);
+        webView.setBackgroundColor(Color.parseColor("#000000"));
         webView.setFitsSystemWindows(true);
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
@@ -88,6 +135,10 @@ public class MainActivity extends Activity {
                         || host.endsWith(".trycloudflare.com")) {
                     return false;
                 }
+                if (host.contains("pixabay.com") || host.contains("mixkit.co")) {
+                    openInAppBrowser(uri.toString());
+                    return true;
+                }
                 startActivity(new Intent(Intent.ACTION_VIEW, uri));
                 return true;
             }
@@ -108,7 +159,7 @@ public class MainActivity extends Activity {
                     Intent intent = params.createIntent();
                     intent.setType("*/*");
                     intent.putExtra(Intent.EXTRA_MIME_TYPES, new String[]{"video/*", "audio/*", "application/json", "text/plain"});
-                    startActivityForResult(Intent.createChooser(intent, "फाइल चुनें (वीडियो / ऑडियो / प्रोजेक्ट)"), FILE_CHOOSER_REQ);
+                    startActivityForResult(Intent.createChooser(intent, "Select File (Video / Audio / Project)"), FILE_CHOOSER_REQ);
                     return true;
                 } catch (Exception e) {
                     filePathCallback = null;
@@ -117,16 +168,74 @@ public class MainActivity extends Activity {
             }
         });
 
-        webView.setDownloadListener((DownloadListener) (url, userAgent, contentDisposition, mimetype, contentLength) -> {
-            try {
-                Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
-                startActivity(i);
-            } catch (Exception e) {
-                runOnUiThread(() -> Toast.makeText(this, "डाउनलोड लिंक नहीं खुला: " + e.getMessage(), Toast.LENGTH_SHORT).show());
-            }
-        });
+        webView.setDownloadListener((DownloadListener) (url, userAgent, contentDisposition, mimetype, contentLength) ->
+                enqueueDownload(url, contentDisposition, mimetype));
 
-        setContentView(webView);
+        // Build clean secondary in-app browser tab for Pixabay / Mixkit SFX browsing
+        browserContainer = new LinearLayout(this);
+        browserContainer.setOrientation(LinearLayout.VERTICAL);
+        browserContainer.setBackgroundColor(Color.parseColor("#000000"));
+        browserContainer.setVisibility(View.GONE);
+
+        LinearLayout bar = new LinearLayout(this);
+        bar.setOrientation(LinearLayout.HORIZONTAL);
+        bar.setBackgroundColor(Color.parseColor("#09090d"));
+        bar.setGravity(Gravity.CENTER_VERTICAL);
+        bar.setPadding(16, 12, 16, 12);
+
+        Button btnBackStudio = new Button(this);
+        btnBackStudio.setText("← Back to Studio");
+        btnBackStudio.setTextColor(Color.parseColor("#00e5d4"));
+        btnBackStudio.setBackgroundColor(Color.TRANSPARENT);
+        btnBackStudio.setOnClickListener(v -> closeInAppBrowser());
+
+        Button btnPix = new Button(this);
+        btnPix.setText("Pixabay");
+        btnPix.setTextColor(Color.WHITE);
+        btnPix.setBackgroundColor(Color.TRANSPARENT);
+        btnPix.setOnClickListener(v -> openInAppBrowser("https://pixabay.com/sound-effects/"));
+
+        Button btnMix = new Button(this);
+        btnMix.setText("Mixkit");
+        btnMix.setTextColor(Color.WHITE);
+        btnMix.setBackgroundColor(Color.TRANSPARENT);
+        btnMix.setOnClickListener(v -> openInAppBrowser("https://mixkit.co/free-sound-effects/"));
+
+        bar.addView(btnBackStudio);
+        bar.addView(btnPix);
+        bar.addView(btnMix);
+
+        browserWebView = new WebView(this);
+        WebSettings bws = browserWebView.getSettings();
+        bws.setJavaScriptEnabled(true);
+        bws.setDomStorageEnabled(true);
+        bws.setMediaPlaybackRequiresUserGesture(false);
+        browserWebView.setWebViewClient(new WebViewClient());
+        browserWebView.setDownloadListener((url, ua, cd, mime, len) -> enqueueDownload(url, cd, mime));
+
+        browserContainer.addView(bar, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT));
+        browserContainer.addView(browserWebView, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
+
+        FrameLayout rootFrame = new FrameLayout(this);
+        rootFrame.addView(webView, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT));
+        rootFrame.addView(browserContainer, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT));
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            rootFrame.setOnApplyWindowInsetsListener((View v, WindowInsets insets) -> {
+                android.graphics.Insets bars = insets.getInsets(WindowInsets.Type.systemBars());
+                v.setPadding(bars.left, bars.top, bars.right, bars.bottom);
+                return insets;
+            });
+        }
+
+        setContentView(rootFrame);
         webView.loadUrl("file:///android_asset/www/index.html");
     }
 
@@ -149,6 +258,14 @@ public class MainActivity extends Activity {
 
     @Override
     public void onBackPressed() {
+        if (browserContainer != null && browserContainer.getVisibility() == View.VISIBLE) {
+            if (browserWebView != null && browserWebView.canGoBack()) {
+                browserWebView.goBack();
+            } else {
+                closeInAppBrowser();
+            }
+            return;
+        }
         if (webView != null && webView.canGoBack()) {
             webView.goBack();
         } else {
@@ -161,6 +278,9 @@ public class MainActivity extends Activity {
         if (tts != null) {
             tts.stop();
             tts.shutdown();
+        }
+        if (browserWebView != null) {
+            browserWebView.destroy();
         }
         if (webView != null) {
             webView.destroy();
@@ -226,18 +346,23 @@ public class MainActivity extends Activity {
                 }
                 runOnUiThread(() -> Toast.makeText(
                         MainActivity.this,
-                        "सेव हो गया: Downloads/MultiVoiceStudio/" + safeName,
+                        "Saved: Downloads/MultiVoiceStudio/" + safeName,
                         Toast.LENGTH_LONG
                 ).show());
                 return true;
             } catch (Exception e) {
                 runOnUiThread(() -> Toast.makeText(
                         MainActivity.this,
-                        "सेव त्रुटि: " + e.getMessage(),
+                        "Save error: " + e.getMessage(),
                         Toast.LENGTH_LONG
                 ).show());
                 return false;
             }
+        }
+
+        @JavascriptInterface
+        public void openSfxBrowser(String url) {
+            openInAppBrowser(url);
         }
 
         @JavascriptInterface

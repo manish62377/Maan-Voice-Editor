@@ -1,0 +1,457 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="amoled">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#000000" id="metaThemeColor" />
+  <title>Multi-Voice Studio — AI Voice, Micro-SFX & Timeline Editor</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <!-- Smooth Animated Splash Opening -->
+  <div id="splashScreen" class="splash">
+    <div class="splash-inner">
+      <img src="logo.svg" alt="Multi-Voice Studio Logo" class="splash-logo" />
+      <h1 class="splash-title">Multi-Voice Studio</h1>
+      <p class="splash-sub">AI Voice • Micro-SFX • Multi-Track Timeline</p>
+      <div class="splash-bar"><span></span></div>
+    </div>
+  </div>
+
+  <!-- Top Header -->
+  <header class="topbar">
+    <div class="brand">
+      <img src="logo.svg" alt="Logo" class="brand-logo" />
+      <div>
+        <h1>Multi-Voice Studio</h1>
+        <p id="connStatus" class="status-pill offline">Offline Studio Ready</p>
+      </div>
+    </div>
+    <button id="btnThemeToggle" class="btn-chip" title="Switch Theme">AMOLED</button>
+  </header>
+
+  <main class="container">
+    <!-- TAB 1: MULTI-TRACK TIMELINE EDITOR -->
+    <section id="tab-studio" class="tab-panel active">
+      <div class="card monitor-card">
+        <div class="monitor-wrap">
+          <video id="videoPreview" playsinline class="video-monitor hidden"></video>
+          <div id="monitorEmpty" class="monitor-empty">
+            <img src="logo.svg" alt="" class="monitor-ghost" />
+            <p>Import a video or build multi-character Voice + Micro-SFX directly on the timeline</p>
+            <label class="btn primary small-btn upload-lbl">
+              Import Video
+              <input id="videoFileInput" type="file" accept="video/*" hidden />
+            </label>
+          </div>
+          <div id="playheadHud" class="time-hud">00:00.000</div>
+        </div>
+
+        <div class="transport-bar">
+          <button id="btnJumpStart" class="t-btn" title="Jump to Start">⏮</button>
+          <button id="btnPlayPause" class="t-btn play-main" title="Play / Pause">▶</button>
+          <button id="btnStop" class="t-btn" title="Stop">⏹</button>
+          <div class="time-readout"><span id="lblCurTime">00:00.000</span> / <span id="lblTotTime">00:10.000</span></div>
+          <button id="btnZoomOut" class="t-btn" title="Zoom Out">－</button>
+          <button id="btnZoomIn" class="t-btn" title="Zoom In">＋</button>
+          <label class="t-btn" title="Change Video">🎬<input id="videoFileInput2" type="file" accept="video/*" hidden /></label>
+        </div>
+
+        <div class="tl-scroll" id="tlScroll">
+          <div class="tl-inner" id="tlInner">
+            <div class="tl-ruler" id="tlRuler"></div>
+            <div class="tl-track" data-track="video">
+              <div class="tl-track-lbl">VIDEO</div>
+              <div class="tl-lane" id="laneVideo"></div>
+            </div>
+            <div class="tl-track" data-track="voice">
+              <div class="tl-track-lbl">TTS VOICE</div>
+              <div class="tl-lane" id="laneVoice"></div>
+            </div>
+            <div class="tl-track" data-track="sfx">
+              <div class="tl-track-lbl">MICRO-SFX</div>
+              <div class="tl-lane" id="laneSfx"></div>
+            </div>
+            <div class="tl-track" data-track="bgm">
+              <div class="tl-track-lbl">BGM</div>
+              <div class="tl-lane" id="laneBgm"></div>
+            </div>
+            <div class="tl-playhead" id="tlPlayhead"></div>
+          </div>
+        </div>
+
+        <div class="dock-row">
+          <button id="btnQuickAddTts" class="dock-btn voice">+ TTS</button>
+          <label class="dock-btn voice upload-lbl">+ Audio<input id="voiceClipInput" type="file" accept="audio/*" hidden /></label>
+          <button id="btnQuickAddSfx" class="dock-btn sfx">+ SFX</button>
+          <button id="btnExportMix" class="dock-btn exp">Export</button>
+        </div>
+      </div>
+
+      <!-- Selected Clip Inspector -->
+      <div id="clipInspector" class="card hidden">
+        <div class="card-head">
+          <h3 id="inspTitle">Selected Clip</h3>
+          <div class="row-gap">
+            <button id="btnInspTest" class="btn-mini">▶ Preview</button>
+            <button id="btnInspDup" class="btn-mini">Copy</button>
+            <button id="btnInspDel" class="btn-mini danger">Delete</button>
+          </div>
+        </div>
+        <div id="inspBody"></div>
+        <div class="nudge-row">
+          <button class="nudge-btn" data-nudge="-250">−250ms</button>
+          <button class="nudge-btn" data-nudge="-50">−50ms</button>
+          <button class="nudge-btn" data-nudge="-10">−10ms</button>
+          <button class="nudge-btn" data-nudge="10">+10ms</button>
+          <button class="nudge-btn" data-nudge="50">+50ms</button>
+          <button class="nudge-btn" data-nudge="250">+250ms</button>
+        </div>
+      </div>
+
+      <!-- Export Output -->
+      <div id="exportCard" class="card hidden accent-border">
+        <div class="card-head">
+          <h3>Mastered Output</h3>
+          <span id="loudnessBadge" class="badge green"></span>
+        </div>
+        <audio id="finalAudio" controls class="audio-player hidden"></audio>
+        <video id="finalVideo" controls class="video-monitor hidden"></video>
+        <div class="action-grid" id="exportBtns"></div>
+      </div>
+    </section>
+
+    <!-- TAB 2: TEXT-TO-SPEECH & CHARACTERS -->
+    <section id="tab-tts" class="tab-panel">
+      <div class="card">
+        <div class="card-head">
+          <h2>Text to Speech (Add at Playhead)</h2>
+          <span id="ttsTimeBadge" class="badge">00:00.000</span>
+        </div>
+        <label class="field-lbl">1. Character Voice
+          <select id="ttsCharSelect" class="select"></select>
+        </label>
+        <label class="field-lbl">2. Emotion / Accent
+          <select id="ttsEmoSelect" class="select"></select>
+        </label>
+        <label class="field-lbl">3. Dialogue Text (Bark supports bracket emotions!)
+          <div id="barkTagBar" class="row-gap" style="margin:4px 0 6px;">
+            <button type="button" class="btn-mini" data-btag="[laughter]">[laughter]</button>
+            <button type="button" class="btn-mini" data-btag="[sighs]">[sighs]</button>
+            <button type="button" class="btn-mini" data-btag="[gasps]">[gasps]</button>
+            <button type="button" class="btn-mini" data-btag="[clears throat]">[clears throat]</button>
+            <button type="button" class="btn-mini" data-btag="[crying]">[crying]</button>
+            <button type="button" class="btn-mini" data-btag="[crying + laughing]">[crying + laughing]</button>
+            <button type="button" class="btn-mini" data-btag="[kidding]">[kidding]</button>
+            <button type="button" class="btn-mini" data-btag="[playing]">[playing]</button>
+            <button type="button" class="btn-mini" data-btag="—">— pause</button>
+          </div>
+          <textarea id="ttsTextInput" class="script-box" rows="4" placeholder="Example: [gasps] Wait... [crying + laughing] I can't believe that just happened!"></textarea>
+        </label>
+        <div class="two-col">
+          <label class="field-lbl">Pitch (Hz)
+            <input id="ttsPitch" class="input" type="number" value="0" min="-45" max="55" />
+          </label>
+          <label class="field-lbl">Speed (%)
+            <input id="ttsRate" class="input" type="number" value="4" min="-40" max="45" />
+          </label>
+        </div>
+        <div class="action-grid">
+          <button id="btnTtsPreview" class="btn secondary">▶ Preview</button>
+          <button id="btnTtsAddTimeline" class="btn primary">+ Add to Timeline</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <h3>Character Voices (12 Presets)</h3>
+          <button id="btnOpenAddChar" class="btn-mini primary-mini">+ New Voice</button>
+        </div>
+        <p class="hint">Works with <strong>Suno Bark</strong>, <strong>Coqui XTTS-v2</strong>, <strong>IndicF5</strong> on Colab T4 GPU, or imported external audio clips.</p>
+        <div id="characterList" class="voice-grid"></div>
+      </div>
+
+      <div id="addCharCard" class="card hidden">
+        <div class="card-head">
+          <h3>Add Custom Character / Voice Clone</h3>
+          <button id="btnCloseCharForm" class="btn-mini">✕</button>
+        </div>
+        <input id="chName" class="input" placeholder="Character Name (e.g. Mystery Narrator)" />
+        <input id="chRole" class="input" placeholder="Role / Style description" />
+        <div class="two-col">
+          <select id="chLang" class="select">
+            <option value="hi">Hindi (HI)</option>
+            <option value="en">English (IN)</option>
+          </select>
+          <select id="chEdgeVoice" class="select">
+            <option value="hi-IN-MadhurNeural">Madhur (Male HI)</option>
+            <option value="hi-IN-SwaraNeural">Swara (Female HI)</option>
+            <option value="en-IN-PrabhatNeural">Prabhat (Male EN-IN)</option>
+            <option value="en-IN-NeerjaExpressiveNeural">Neerja Expressive (EN-IN)</option>
+          </select>
+        </div>
+        <div class="two-col">
+          <input id="chPitch" class="input" type="number" value="0" placeholder="Pitch Hz" />
+          <input id="chRate" class="input" type="number" value="4" placeholder="Speed %" />
+        </div>
+        <input id="chRefText" class="input" placeholder="Exact transcript of voice sample (for Colab IndicF5)" />
+        <label class="btn secondary full upload-lbl" style="margin-bottom:8px;">
+          Upload Own Clean Sample (.wav / .mp3)
+          <input id="chRefFile" type="file" accept="audio/*" hidden />
+        </label>
+        <label class="checkbox-row">
+          <input id="chPermCheck" type="checkbox" />
+          <span>I confirm this is my own voice or I have explicit permission to use it.</span>
+        </label>
+        <button id="btnSaveChar" class="btn primary full" style="margin-top:8px;">Save Character</button>
+      </div>
+    </section>
+
+    <!-- TAB 3: MICRO-SFX, PIXABAY/MIXKIT & BGM -->
+    <section id="tab-sfx" class="tab-panel">
+      <!-- Pixabay & Mixkit Quick Micro-SFX Hub -->
+      <div class="card accent-border">
+        <div class="card-head">
+          <h2>Pixabay & Mixkit Micro-SFX Hub</h2>
+          <label class="btn-mini primary-mini upload-lbl">
+            + Import Clip
+            <input id="sfxFileInputTop" type="file" accept="audio/*" hidden />
+          </label>
+        </div>
+        <p class="hint">Pixabay & Mixkit don't offer public audio APIs — type any SFX name to open the exact search page, download the small MP3/WAV, and tap <strong>+ Import Clip</strong> to drop it straight onto your timeline (Freesound removed as requested).</p>
+        <input id="hubQuery" class="input" placeholder="e.g. slap, door slam, sneeze, laugh, brake, glass..." />
+        <div class="action-grid" style="margin-bottom:8px;">
+          <a id="lnkPixabay" href="https://pixabay.com/sound-effects/" target="_blank" rel="noopener" class="btn secondary small-btn" style="text-decoration:none;">Search Pixabay SFX ↗</a>
+          <a id="lnkMixkit" href="https://mixkit.co/free-sound-effects/" target="_blank" rel="noopener" class="btn secondary small-btn" style="text-decoration:none;">Search Mixkit SFX ↗</a>
+        </div>
+        <div class="row-gap free-links">
+          <button type="button" class="btn-mini" data-hubq="slap">Slap</button>
+          <button type="button" class="btn-mini" data-hubq="sneeze">Sneeze</button>
+          <button type="button" class="btn-mini" data-hubq="laugh">Laugh</button>
+          <button type="button" class="btn-mini" data-hubq="cry">Cry</button>
+          <button type="button" class="btn-mini" data-hubq="door slam">Door Slam</button>
+          <button type="button" class="btn-mini" data-hubq="chair fall">Chair Fall</button>
+          <button type="button" class="btn-mini" data-hubq="car brake">Car Brake</button>
+          <button type="button" class="btn-mini" data-hubq="glass break">Glass</button>
+          <button type="button" class="btn-mini" data-hubq="whoosh">Whoosh</button>
+          <button type="button" class="btn-mini" data-hubq="click">Click</button>
+        </div>
+      </div>
+
+      <!-- Built-in 25 Offline Micro-SFX -->
+      <div class="card">
+        <div class="card-head">
+          <h2>Built-in Micro-SFX (25 Offline)</h2>
+          <label class="btn-mini primary-mini upload-lbl">
+            + Upload Audio
+            <input id="sfxFileInput" type="file" accept="audio/*" hidden />
+          </label>
+        </div>
+        <input id="sfxSearch" class="input" placeholder="Filter built-in SFX (slap, chair, brake, boom, click)..." />
+        <div id="sfxList" class="sfx-grid"></div>
+      </div>
+
+      <!-- BGM & Mix Levels -->
+      <div class="card">
+        <div class="card-head">
+          <h3>Background Music (BGM) & Levels</h3>
+          <label class="btn-mini upload-lbl">+ Upload BGM<input id="bgmFileInput" type="file" accept="audio/*" hidden /></label>
+        </div>
+        <select id="bgmSelect" class="select"><option value="">No BGM</option></select>
+        <div class="slider-row">
+          <label>BGM Volume <span id="lblBgmVol">-20 dB</span></label>
+          <input id="rngBgmVol" type="range" min="-36" max="-6" value="-20" />
+        </div>
+        <div class="slider-row">
+          <label>SFX Master Volume <span id="lblSfxVol">90%</span></label>
+          <input id="rngSfxVol" type="range" min="15" max="150" value="90" />
+        </div>
+        <div class="slider-row">
+          <label>Original Video Audio <span id="lblOrigVol">0% (Muted)</span></label>
+          <input id="rngOrigVol" type="range" min="0" max="100" value="0" />
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: BARK & COQUI TTS ENGINE SWITCHER -->
+    <section id="tab-engines" class="tab-panel">
+      <div class="card accent-border">
+        <div class="card-head">
+          <h2>Bark & Coqui TTS Control Hub</h2>
+          <span id="engHubStatus" class="badge">Offline</span>
+        </div>
+        <p class="hint">Toggle which AI engine is <strong>ON</strong>. When connected to your free Colab T4 GPU (<code>colab/multi_voice_bark_coqui_colab.ipynb</code>), switching automatically updates the backend engine in real time.</p>
+
+        <div class="engine-grid">
+          <div class="eng-card active" data-engine-card="bark">
+            <div class="row-between">
+              <strong>Suno Bark</strong>
+              <button class="eng-toggle on" data-eng-toggle="bark">ON</button>
+            </div>
+            <small>Expressive TTS with bracket tags: <code>[laughter]</code>, <code>[sighs]</code>, <code>[gasps]</code>, <code>[crying]</code>, <code>[crying + laughing]</code>, <code>[kidding]</code>.</small>
+          </div>
+
+          <div class="eng-card" data-engine-card="xtts">
+            <div class="row-between">
+              <strong>Coqui XTTS-v2</strong>
+              <button class="eng-toggle" data-eng-toggle="xtts">OFF</button>
+            </div>
+            <small>Multilingual zero-shot voice cloning from a clean 6–10s sample (17 languages including Hindi & English).</small>
+          </div>
+
+          <div class="eng-card" data-engine-card="indicf5">
+            <div class="row-between">
+              <strong>IndicF5 (Hindi Clone)</strong>
+              <button class="eng-toggle" data-eng-toggle="indicf5">OFF</button>
+            </div>
+            <small>Sharp Indian-language cloning on T4 GPU (requires clean sample + exact transcript).</small>
+          </div>
+
+          <div class="eng-card" data-engine-card="import_only">
+            <div class="row-between">
+              <strong>Imported Audio Only</strong>
+              <button class="eng-toggle" data-eng-toggle="import_only">OFF</button>
+            </div>
+            <small>Skip AI TTS and render only your imported MP3/WAV clips + Micro-SFX + BGM.</small>
+          </div>
+        </div>
+
+        <input id="hubServerUrl" class="input" style="margin-top:10px;" placeholder="Colab GPU URL: https://xxx.trycloudflare.com" />
+        <button id="btnHubConnect" class="btn primary full">One-Tap Connect (Bark / Coqui / IndicF5)</button>
+        <div id="hubConnectMsg" class="hint" style="margin-top:8px;"></div>
+      </div>
+
+      <div class="card">
+        <h3>Auto-SFX Director & Timeline Sync</h3>
+        <div class="two-col" style="margin-bottom:8px;">
+          <select id="aiStyleSelect" class="select" style="margin-bottom:0;">
+            <option value="explainer">Style: Explainer (Professor How)</option>
+            <option value="drama">Style: Drama / Story</option>
+            <option value="mystery">Style: Mystery / Horror</option>
+          </select>
+          <button id="btnAutoSfxTimeline" class="btn secondary small-btn">Auto-Add SFX</button>
+        </div>
+        <textarea id="aiScriptInput" class="script-box" rows="4" placeholder="[Character 1 - angry]: What did you do? I slapped him!
+[Character 2 - sad, slow]: The chair fell and the door slammed!"></textarea>
+        <div class="row-gap" style="margin-bottom:8px;">
+          <button id="btnAiDemoDrama" class="btn-mini">Drama Demo</button>
+          <button id="btnAiDemoFact" class="btn-mini">Explainer Demo</button>
+          <button id="btnAiDemoMystery" class="btn-mini">Mystery Demo</button>
+        </div>
+        <div class="action-grid">
+          <button id="btnAiAutoBuild" class="btn secondary">Build Timeline</button>
+          <button id="btnAiBuildAndRender" class="btn primary">Auto-SFX & Render</button>
+        </div>
+        <div id="aiReasonLog" class="hint" style="margin-top:8px;display:flex;flex-direction:column;gap:4px;"></div>
+      </div>
+    </section>
+
+    <!-- TAB 5: SETTINGS, THEMES & ANTIGEM AGENT LINK -->
+    <section id="tab-settings" class="tab-panel">
+      <div class="card">
+        <h2>Display Theme</h2>
+        <div class="theme-grid">
+          <button class="theme-card active" data-set-theme="amoled">
+            <span class="swatch amoled"></span>
+            <strong>Pure Black AMOLED</strong>
+            <small>#000000 true black</small>
+          </button>
+          <button class="theme-card" data-set-theme="teal">
+            <span class="swatch teal"></span>
+            <strong>Cyber Teal Dark</strong>
+            <small>Greenish sky-blue dark</small>
+          </button>
+        </div>
+      </div>
+
+      <div class="card accent-border">
+        <h2>One-Tap GPU Connect (Bark + Coqui XTTS-v2 + IndicF5)</h2>
+        <p class="hint">Run <code>colab/multi_voice_bark_coqui_colab.ipynb</code> on free Google Colab T4 GPU (zero phone RAM bloat). Paste the printed URL once and tap <strong>Connect Now</strong>:</p>
+        <input id="setServerUrl" class="input" placeholder="https://xxx.trycloudflare.com or http://127.0.0.1:8765" />
+        <div class="two-col">
+          <select id="setEngine" class="select">
+            <option value="bark">Suno Bark ([laughter]/[sighs]/[gasps])</option>
+            <option value="xtts">Coqui XTTS-v2 (6s Voice Clone)</option>
+            <option value="indicf5">IndicF5 (Hindi Voice Clone)</option>
+            <option value="import_only">External Imported Audio Only</option>
+          </select>
+          <input id="setLufs" class="input" type="number" step="0.5" value="-14" placeholder="Target LUFS" />
+        </div>
+        <button id="btnTestServer" class="btn primary full" style="margin-bottom:8px;">One-Tap Connect (Bark / Coqui / IndicF5)</button>
+        <button id="btnSaveSettings" class="btn secondary full">Save Settings</button>
+        <div id="testResultBox" class="hint" style="margin-top:8px;"></div>
+      </div>
+
+      <div class="card">
+        <h2>Output Quality & Upscaling</h2>
+        <div class="two-col">
+          <label class="field-lbl">MP3 / AAC Bitrate
+            <select id="setBitrate" class="select">
+              <option value="192k">192 kbps (Standard)</option>
+              <option value="256k">256 kbps (High)</option>
+              <option value="320k" selected>320 kbps (Studio Max)</option>
+            </select>
+          </label>
+          <label class="field-lbl">WAV Sample Rate
+            <select id="setSampleRate" class="select">
+              <option value="44100">44.1 kHz (CD)</option>
+              <option value="48000" selected>48 kHz (Broadcast)</option>
+              <option value="96000">96 kHz (Hi-Res Studio)</option>
+            </select>
+          </label>
+        </div>
+        <label class="field-lbl">Video Export / Upscale
+          <select id="setVideoQuality" class="select">
+            <option value="original">Keep Original Quality (Fast Copy)</option>
+            <option value="1080p">Upscale to 1080p HD (Lanczos)</option>
+            <option value="1440p">Upscale to 1440p / 2K (Lanczos)</option>
+          </select>
+        </label>
+        <label class="checkbox-row">
+          <input id="setAudioPolish" type="checkbox" checked />
+          <span>Enable Studio Audio Polish (warm body + crisp air presence EQ)</span>
+        </label>
+      </div>
+
+      <div class="card">
+        <h2>Link with AntiGem AI Agent</h2>
+        <div class="action-grid">
+          <button id="btnExportProjJson" class="btn secondary">Export JSON</button>
+          <label class="btn secondary upload-lbl">
+            Import JSON
+            <input id="importProjInput" type="file" accept=".json,application/json,text/plain" hidden />
+          </label>
+        </div>
+        <div class="action-grid" style="margin-top:6px;">
+          <button id="btnSyncToAgent" class="btn secondary">Send to Agent</button>
+          <button id="btnSyncFromAgent" class="btn primary">Pull from Agent</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Import External Dialogue Clip</h2>
+        <label class="btn secondary full upload-lbl">
+          Import Audio Clip to Timeline
+          <input id="voiceClipInput2" type="file" accept="audio/*" hidden />
+        </label>
+      </div>
+    </section>
+  </main>
+
+  <div id="toast" class="toast hidden"></div>
+  <div id="loader" class="loader hidden">
+    <div class="spinner"></div>
+    <p id="loaderText">Processing...</p>
+  </div>
+
+  <nav class="bottom-nav">
+    <button class="nav-btn active" data-tab="studio"><span>🎬</span><small>Timeline</small></button>
+    <button class="nav-btn" data-tab="tts"><span>🎙️</span><small>TTS</small></button>
+    <button class="nav-btn" data-tab="sfx"><span>🔊</span><small>SFX</small></button>
+    <button class="nav-btn" data-tab="engines"><span>🧠</span><small>Bark/Coqui</small></button>
+    <button class="nav-btn" data-tab="settings"><span>⚙️</span><small>Settings</small></button>
+  </nav>
+
+  <script src="app.js"></script>
+</body>
+</html>

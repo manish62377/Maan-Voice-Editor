@@ -30,6 +30,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, unquote, urlparse
 
+from core.auto_sfx import auto_direct_clips
 from core.mixer import stitch_and_master
 from core.parser import EMOTION_RULES, parse_script
 from core.sfx_engine import (
@@ -44,6 +45,7 @@ ROOT = Path(__file__).resolve().parent
 WEB_DIR = ROOT / "web"
 OUT_DIR = ROOT / "out"
 AGENT_DIR = OUT_DIR / "agent_inbox"
+VOICE_CLIPS_DIR = ROOT / "assets" / "voice_clips"
 BGM_DIR = ROOT / "assets" / "bgm"
 VOICE_REF_DIR = ROOT / "assets" / "voice_refs"
 CUSTOM_SFX_DIR = ROOT / "sfx_library" / "custom"
@@ -53,7 +55,7 @@ CHARS_PATH = ROOT / "characters.json"
 MAX_UPLOAD_BYTES = 80 * 1024 * 1024
 LOCK = threading.Lock()
 
-for d in (OUT_DIR, AGENT_DIR, BGM_DIR, VOICE_REF_DIR, CUSTOM_SFX_DIR):
+for d in (OUT_DIR, AGENT_DIR, VOICE_CLIPS_DIR, BGM_DIR, VOICE_REF_DIR, CUSTOM_SFX_DIR):
     d.mkdir(parents=True, exist_ok=True)
 
 
@@ -267,6 +269,11 @@ class StudioHandler(BaseHTTPRequestHandler):
         except Exception as exc:
             return self._send_json({"error": f"अमान्य अनुरोध: {exc}"}, 400)
 
+        if path == "/api/auto_sfx":
+            clips = data.get("clips") or []
+            style = str(data.get("style") or "explainer").strip().lower()
+            return self._send_json({"ok": True, **auto_direct_clips(clips, style=style)})
+
         if path == "/api/parse":
             chars = load_characters()
             cfg = load_config()
@@ -279,16 +286,43 @@ class StudioHandler(BaseHTTPRequestHandler):
                 "default_engine", "colab_endpoint", "colab_model",
                 "default_pause_ms", "sfx_volume", "bgm_volume_db",
                 "loudness_target_lufs", "true_peak_db", "lra_target",
+                "mp3_bitrate", "output_sample_rate", "video_export_quality",
+                "audio_upscale_polish",
             )
             for k in allowed_keys:
                 if k in data:
                     cfg[k] = data[k]
-            if data.get("colab_token") is not None and data.get("colab_token") != "":
+            if data.get("colab_token") is not None and str(data.get("colab_token")).strip() != "":
                 cfg["colab_token"] = str(data["colab_token"]).strip()
             if data.get("clear_colab_token"):
                 cfg["colab_token"] = ""
             save_config(cfg)
             return self._send_json({"ok": True})
+
+        if path == "/api/voice_clip/upload":
+            b64 = data.get("audio_base64", "")
+            filename = data.get("filename", "dialogue.mp3")
+            ext = Path(filename).suffix.lower() or ".mp3"
+            if ext not in (".wav", ".mp3", ".ogg", ".m4a"):
+                return self._send_json({"error": "Only .wav, .mp3, .ogg, .m4a supported."}, 400)
+            clip_id = _slug(f"vc_{uuid.uuid4().hex[:6]}_{Path(filename).stem}")[:48]
+            out_path = VOICE_CLIPS_DIR / f"{clip_id}{ext}"
+            out_path.write_bytes(base64.b64decode(b64))
+            dur = 2.0
+            try:
+                p = subprocess.run(
+                    ["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "default=nw=1:nk=1", str(out_path)],
+                    capture_output=True, text=True, check=True,
+                )
+                dur = round(float(p.stdout.strip()), 2)
+            except Exception:
+                pass
+            return self._send_json({
+                "ok": True,
+                "name": Path(filename).stem,
+                "rel_path": str(out_path.relative_to(ROOT)),
+                "duration_ms": max(300, int(dur * 1000)),
+            })
 
         if path == "/api/characters":
             chars = load_characters()
@@ -491,6 +525,14 @@ class StudioHandler(BaseHTTPRequestHandler):
                     mix_info = stitch_and_master(
                         custom_events, tts_res, ROOT, out_wav, out_mp3, cfg, bgm_path=bgm_path, min_duration_s=vid_dur
                     )
+                    vid_quality = str(data.get("video_export_quality") or cfg.get("video_export_quality") or "original").lower()
+                    if vid_quality == "1080p":
+                        v_args = ["-vf", "scale=-2:1080:flags=lanczos", "-c:v", "libx264", "-preset", "veryfast", "-crf", "19", "-pix_fmt", "yuv420p"]
+                    elif vid_quality == "1440p":
+                        v_args = ["-vf", "scale=-2:1440:flags=lanczos", "-c:v", "libx264", "-preset", "veryfast", "-crf", "19", "-pix_fmt", "yuv420p"]
+                    else:
+                        v_args = ["-c:v", "copy"]
+                    aac_br = str(cfg.get("mp3_bitrate") or "192k")
                     if orig_vol > 0.01:
                         cmd = [
                             "ffmpeg", "-y", "-v", "error",
@@ -498,7 +540,7 @@ class StudioHandler(BaseHTTPRequestHandler):
                             "-filter_complex",
                             f"[0:a]volume={orig_vol:.2f}[oa];[1:a]volume=1.0[na];[oa][na]amix=inputs=2:duration=first:normalize=0[aout]",
                             "-map", "0:v:0", "-map", "[aout]",
-                            "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-shortest",
+                            *v_args, "-c:a", "aac", "-b:a", aac_br, "-ar", "48000", "-shortest",
                             str(out_mp4),
                         ]
                     else:
@@ -506,7 +548,7 @@ class StudioHandler(BaseHTTPRequestHandler):
                             "ffmpeg", "-y", "-v", "error",
                             "-i", str(in_video), "-i", str(out_wav),
                             "-map", "0:v:0", "-map", "1:a:0",
-                            "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-shortest",
+                            *v_args, "-c:a", "aac", "-b:a", aac_br, "-ar", "48000", "-shortest",
                             str(out_mp4),
                         ]
                     subprocess.run(cmd, check=True)

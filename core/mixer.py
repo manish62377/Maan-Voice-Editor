@@ -96,6 +96,18 @@ def stitch_and_master(
     tp_target = float(cfg.get("true_peak_db", -1.5))
     lra_target = float(cfg.get("lra_target", 3.5))
     bgm_db = float(cfg.get("bgm_volume_db", -20.0))
+    out_sr = int(cfg.get("output_sample_rate", SR))
+    if out_sr not in (44100, 48000, 96000):
+        out_sr = SR
+    mp3_br = str(cfg.get("mp3_bitrate") or "192k")
+    if mp3_br not in ("128k", "192k", "256k", "320k"):
+        mp3_br = "192k"
+    polish = bool(cfg.get("audio_upscale_polish", True))
+    polish_fx = (
+        ",equalizer=f=160:t=q:w=1.0:g=1.6,equalizer=f=3600:t=q:w=1.0:g=2.4,highshelf=f=10500:g=2.0"
+        if polish
+        else ""
+    )
 
     voice_track: list[float] = []
     sfx_track: list[float] = []
@@ -204,16 +216,16 @@ def stitch_and_master(
             "-stream_loop", "-1", "-i", str(bgm_path),
             "-filter_complex",
             (
-                f"[0:a]highpass=f=78,acompressor=threshold=-20dB:ratio=3.2:attack=5:release=60[v];"
+                f"[0:a]highpass=f=78,acompressor=threshold=-20dB:ratio=3.2:attack=5:release=60{polish_fx}[v];"
                 f"[1:a]aresample=48000[s];"
                 f"[2:a]atrim=0:{total_duration_s:.3f},asetpts=PTS-STARTPTS,"
                 f"afade=t=in:st=0:d=0.4,afade=t=out:st={fade_start:.3f}:d=0.8,"
                 f"volume={bgm_linear:.4f},aresample=48000[b];"
                 f"[v][s][b]amix=inputs=3:duration=first:normalize=0,"
-                f"loudnorm=I={lufs_target:.1f}:TP={tp_target:.1f}:LRA={lra_target:.1f}[out]"
+                f"loudnorm=I={lufs_target:.1f}:TP={tp_target:.1f}:LRA={lra_target:.1f},aresample={out_sr}[out]"
             ),
             "-map", "[out]",
-            "-ac", "1", "-ar", str(SR), "-c:a", "pcm_s16le",
+            "-ac", "1", "-ar", str(out_sr), "-c:a", "pcm_s16le",
             str(out_wav),
         ]
     else:
@@ -223,23 +235,24 @@ def stitch_and_master(
             "-i", str(raw_sfx_wav),
             "-filter_complex",
             (
-                f"[0:a]highpass=f=78,acompressor=threshold=-20dB:ratio=3.2:attack=5:release=60[v];"
+                f"[0:a]highpass=f=78,acompressor=threshold=-20dB:ratio=3.2:attack=5:release=60{polish_fx}[v];"
                 f"[1:a]aresample=48000[s];"
                 f"[v][s]amix=inputs=2:duration=first:normalize=0,"
-                f"loudnorm=I={lufs_target:.1f}:TP={tp_target:.1f}:LRA={lra_target:.1f}[out]"
+                f"loudnorm=I={lufs_target:.1f}:TP={tp_target:.1f}:LRA={lra_target:.1f},aresample={out_sr}[out]"
             ),
             "-map", "[out]",
-            "-ac", "1", "-ar", str(SR), "-c:a", "pcm_s16le",
+            "-ac", "1", "-ar", str(out_sr), "-c:a", "pcm_s16le",
             str(out_wav),
         ]
     subprocess.run(cmd, check=True)
 
-    # Encode MP3 192 kbps
+    # Encode MP3 (uses selected bitrate up to 320 kbps; MP3 caps SR at 48 kHz)
+    mp3_sr = min(out_sr, 48000)
     subprocess.run(
         [
             "ffmpeg", "-y", "-v", "error",
             "-i", str(out_wav),
-            "-c:a", "libmp3lame", "-b:a", "192k", "-ar", str(SR),
+            "-c:a", "libmp3lame", "-b:a", mp3_br, "-ar", str(mp3_sr),
             str(out_mp3),
         ],
         check=True,

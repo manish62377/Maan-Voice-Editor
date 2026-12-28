@@ -1,8 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <style name="Theme.MultiVoiceStudio" parent="@android:style/Theme.Material.NoActionBar">
-        <item name="android:windowBackground">#080c16</item>
-        <item name="android:statusBarColor">#080c16</item>
-        <item name="android:navigationBarColor">#0b0f1a</item>
-    </style>
-</resources>

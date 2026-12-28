@@ -284,7 +284,22 @@ input[type="range"] { width: 100%; accent-color: var(--accent); }
 .link-chip { font-size: 11px; text-decoration: none; color: var(--accent); background: var(--accent-soft); border: 1px solid var(--border); padding: 4px 9px; border-radius: 99px; }
 
 /* Theme Switcher */
-.theme-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.theme-grid, .engine-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.eng-card {
+  background: var(--track-bg); color: var(--text);
+  border: 1.5px solid var(--border); border-radius: 14px;
+  padding: 11px; display: flex; flex-direction: column; gap: 6px;
+}
+.eng-card.active { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
+.eng-card small { font-size: 11px; color: var(--muted); line-height: 1.38; }
+.eng-card code { background: var(--card-elev); color: var(--accent); padding: 1px 4px; border-radius: 4px; font-size: 10px; }
+.row-between { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.eng-toggle {
+  border: 1px solid var(--border); border-radius: 99px;
+  padding: 3px 10px; font-size: 10px; font-weight: 800; cursor: pointer;
+  background: var(--card-elev); color: var(--muted);
+}
+.eng-toggle.on { background: var(--accent); color: #021214; border-color: var(--accent); }
 .theme-card {
   background: var(--track-bg); color: var(--text);
   border: 1.5px solid var(--border); border-radius: 14px;
